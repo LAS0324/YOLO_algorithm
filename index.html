@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <script src="js/init.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>學號111319034|姓名王宸祐|YOLO 物件偵測與排球比賽自動記錄</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <header class="hero">
+    <canvas id="court" aria-hidden="true"></canvas>
+    <div class="wrap hero-inner">
+      <div class="hero-meta"><span>學號 <b>111319034</b></span><span>姓名 <b>王宸祐</b></span><span>主題 <b>YOLO（You Only Look
+            Once）</b></span><span>人工智慧期末評量</span></div>
+      <div class="hero-title">
+        <div class="det-title">
+          <h1>YOLO</h1>
+        </div>
+        <p class="zh">它只看一眼，就知道誰在哪裡。<br>我想讓它幫我看排球比賽。</p>
+        <p class="lede">帶系隊打比賽，賽後記數據一直很花時間。我想知道能不能讓電腦自己看比賽錄影把數據記下來，查了之後發現很多人用 YOLO 做這件事...</p>
+      </div>
+      <div class="hero-foot">
+        <span>示意動畫：模擬 YOLO 偵測加上追蹤的輸出。這一幀：<span class="live" id="liveCount"><b>8</b> person・<b>1</b> sports
+            ball</span></span>
+        <button class="pause" id="pauseBtn" type="button">暫停動畫</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <div class="wrap">
+      <a href="#intro"><span class="n">1</span>演算法介紹</a><a href="#log"><span class="n">2</span>AI 輔助學習紀錄</a><a
+        href="#check"><span class="n">3</span>查證與修正</a>
+      <a href="#viz"><span class="n">4</span>視覺化說明</a><a href="#case"><span class="n">5</span>應用案例</a><a
+        href="#reflect"><span class="n">6</span>學習反思</a><a href="#ref">參考資料</a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+
+    <!-- ========== 1 ========== -->
+    <section id="intro">
+      <div class="sec-head" data-tag="#1  algorithm  0.97"><span class="num">1</span>
+        <h2>演算法介紹</h2>
+      </div>
+      <div class="card">
+        <h3>用我的話解釋一遍</h3>
+        <p>我們提供照片影片，影片會先被縮放成 640×640 的大小，不夠的地方補上灰邊。接著會進入卷積，從 Backbone 到 Neck 再到 Head。</p>
+        <p>Backbone 會兩倍兩倍的縮小去看每一幀，也就是越看越多，得到越多資訊。隨著 Backbone 越看越多，同時也會失真，有些細節看不太到。像在 Google Map 從 101
+          大樓縮小變成看到整個台灣的圖，我可以看到整個台灣，但同時我也看不到 101 大樓附近的街道了。</p>
+        <p>而 Neck 就是負責把這些看得到看不到的資料統整，拿到所有細節，最後就會送去 Head 做預測。</p>
+        <p>再來就是進到比對環節，會有我們人工標註的框，跟剛剛預測模型的框。一開始預測框會隨機框一個位置，接著 IoU
+          會去比對預測框跟人工標註的框差多少，並且給一個分數，分數越高代表越準確。整個過程就是不斷調誤差，提高預測分數。扣球、攔網、舉球這些動作會放在同一份類別清單裡一起訓練。</p>
+        <p>訓練好之後，實際拿比賽影片來用的時候，就沒有人工標註的框了。模型會先輸出很多框，NMS 再把重疊的框去掉、留下分數高的，最後得到每個人一個框，這就是最終的預測結果。</p>
+      </div>
+
+      <div class="card">
+        <h3>YOLO 在做什麼</h3>
+        <p>YOLO 是一種物件偵測（Object Detection）模型，由 Joseph Redmon 等人在 2016 年（CVPR）提出。物件偵測要同時回答兩個問題：畫面裡有什麼（類別），以及它在哪裡（用一個邊界框
+          bounding box 框出來）。</p>
+        <p>YOLO 的名字就是它的核心想法：整張圖只丟進神經網路看一次，就同時預測出所有物件的框、信心分數和類別。</p>
+      </div>
+
+      <div class="card">
+        <h3>為什麼它這麼快</h3>
+        <p>在 YOLO 之前，主流方法（例如 R-CNN 系列）是兩階段：先從圖片找出大量「可能有東西」的候選區域，再一個一個送去分類。準確但慢，很難做到即時。</p>
+        <p>YOLO 把偵測改成單階段的問題：一次前向運算就輸出全部結果，所以速度快到可以處理即時影片，像監視器、自駕車、運動比賽轉播這種「每秒很多張畫面」的情境。</p>
+      </div>
+
+      <div class="card">
+        <h3>一張圖丟進去之後發生什麼事</h3>
+        <ol>
+          <li>輸入畫面：保持長寬比例等比縮小，長邊縮到 640，空出來的地方用灰色補邊（letterbox），不會把畫面拉變形。</li>
+          <li>Backbone 抽特徵：用卷積神經網路（CNN）從圖片中抽出邊緣、形狀、紋理等特徵。</li>
+          <li>Neck 融合多尺度：把不同大小的特徵圖結合，讓大物件（球員）和小物件（球）都偵測得到。</li>
+          <li>Head 預測：在特徵圖的每個位置，預測框的位置 (x, y, w, h)、信心分數（這裡有沒有物件）、各類別機率。</li>
+          <li>後處理篩選：去掉信心太低的框，再用 NMS（非極大值抑制）合併重複的框，得到最後結果。（新版 YOLO26 已經不需要這一步）</li>
+        </ol>
+        <p class="note">原始 YOLOv1 的做法是把圖片切成 7×7 的網格，物件中心落在哪一格，就由那一格負責預測它（第 4 節可以點點看）。後來的版本改成多尺度、anchor-free
+          的設計，但「由某個位置負責預測物件」的概念一直都在。</p>
+        <h3>版本演進</h3>
+        <div class="timeline">
+          <span>2016 YOLOv1</span><span>2017–2018 v2 / v3</span><span>2020 v4、v5</span><span>2023
+            YOLOv8</span><span>2024 YOLO11</span><span>2026 YOLO26（免 NMS）</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>除了排球，還用在哪裡</h3>
+        <ul>
+          <li>自駕車：即時偵測行人、車輛、號誌。</li>
+          <li>監視與安全：人流計數、闖入偵測。</li>
+          <li>工業檢測：產線上的瑕疵品辨識。</li>
+          <li>醫學影像：標出 X 光、內視鏡影像中的病灶位置。</li>
+          <li>運動分析：追蹤球員和球的位置，產生比賽數據（第 5 節）。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ========== 2 ========== -->
+    <section id="log">
+      <div class="sec-head" data-tag="#2  question_log  0.95"><span class="num">2</span>
+        <h2>AI 輔助學習紀錄</h2>
+      </div>
+      <p class="lead">使用工具：Claude</p>
+
+      <div class="card scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th>我問了什麼</th>
+              <th>AI 回答重點</th>
+              <th class="col-24">對我理解的幫助</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Q1</td>
+              <td>YOLO 是什麼？能不能用在排球比賽錄影，自動記錄場上動作與數據？</td>
+              <td>物件偵測＝找出「是什麼」＋「在哪裡」；YOLO 整張圖只看一次就輸出所有框，所以快；流程為 Backbone → Neck → Head → NMS。YOLO
+                只處理單張畫面，影片要再加上追蹤、動作判斷、事件規則才能變成數據。</td>
+              <td>
+                所以YOLO就是一種快速的物件偵測方法，確實可以應用在排球比賽的錄影分析上，但要考慮的因素應該會非常多，因為光是環境就有很多變數了，再加上排球每個人的動作也不一樣，舉一個我想到的例子就是扣球，扣球有分下引臂、平引臂跟上引臂，三個引臂方式不一樣，但都是扣球的動作。
+              </td>
+            </tr>
+            <tr>
+              <td>Q2</td>
+              <td>YOLO 這個演算法到底是什麼？</td>
+              <td>一種物件偵測演算法：圖片進去，輸出每個物件的框、類別、信心分數。裡面是 CNN，用大量標好框的圖片訓練而成。YOLO 是一套方法，訓練完的檔案（如 yolo26n.pt）才叫模型。</td>
+              <td>讓我分清楚演算法跟模型的差別，因為一開始都會講到訓練，讓我有點搞混演算法跟模型差在哪。所以演算法是方法論，而模型是實際應用的結果。</td>
+            </tr>
+            <tr>
+              <td>Q3</td>
+              <td>YOLO 的卷積，跟我之前做 Teachable Machine 姿勢專案時學到的「畫關節熱圖」好像不一樣？</td>
+              <td>卷積運算本身相同；層數越深、看到的範圍越大，這點兩者也一樣。差別在最後的輸出層：PoseNet 為 17 個關節各畫一張熱圖，YOLO 輸出框和類別。同樣的骨幹接上不同的頭，就變成不同任務。YOLO
+                也有能輸出關節點的 pose 版本。</td>
+              <td>我原本以為 Teachable Machine 畫關節熱圖的卷積跟 YOLO 是不同的東西，後來才知道卷積本身是一樣的，差別只在最後輸出的頭。這讓我把期中做過的專案跟這次的主題連起來了。</td>
+            </tr>
+            <tr>
+              <td>Q4</td>
+              <td>整個 YOLO 演算法的運作邏輯跟過程是怎麼進行的？</td>
+              <td>前處理成 640×640 → Backbone 層層抽特徵 → 得到 80×80、40×40、20×20 三種尺度（分別抓小、中、大物件）→ Neck 融合細節與語意 → Head
+                在每一格預測框＋類別，共 8400 個候選 → 用信心門檻與 NMS 篩選 → 輸出結果。</td>
+              <td>第一次看到完整的流程，知道一張圖進去會經過 Backbone、Neck、Head，最後再篩選框。當下還沒有全部看懂，但至少知道有哪些步驟，後面繼續問這些步驟是在做甚麼的。</td>
+            </tr>
+            <tr>
+              <td>Q5</td>
+              <td>Backbone 為什麼要把特徵圖一直縮小？</td>
+              <td>縮小有三個好處：每一格看到的範圍變大、運算量變少（可以多記幾種特徵）、對小位移不敏感。代價是小東西（像排球）的細節會消失，所以要保留 80×80 那一層，並靠 Neck 把細節補回來。</td>
+              <td>原本覺得縮小圖片會讓資訊變少，為什麼還要一直縮小？後來知道縮小是為了看得更廣、算得更快，代價是小東西會不見，所以排球這種小東西才特別難抓。</td>
+            </tr>
+            <tr>
+              <td>Q6</td>
+              <td>縮成 640×640 怎麼可能不會變形？是等比縮小，再用灰邊補滿嗎？</td>
+              <td>是。這叫 letterbox：先算出縮放比例 r = min(640/寬, 640/高)，等比縮小，剩下的空間補灰色（數值
+                114），讓畫面置中。輸出的框會扣掉補邊、除以縮放比例，換算回原始畫面。用套件直接推論時，通常只會補到 32 的倍數（例如 640×384），用來省運算。</td>
+              <td>這題是我自己覺得不合理才問的，結果我猜的等比縮小加灰邊是對的。AI有時候說法很簡化，覺得怪或看不懂的地方就要繼續提問。</td>
+            </tr>
+            <tr>
+              <td>Q7</td>
+              <td>Backbone 跟 Neck 到底是什麼？請詳細說明，再用簡單的說法和比喻各講一次。</td>
+              <td>Backbone 是特徵抽取器，一層層縮小，輸出 80×80、40×40、20×20 三張特徵圖。Neck 是特徵融合器：FPN 由上往下傳語意，PAN
+                由下往上傳位置細節。比喻成排球教練團：記錄員、助理教練、總教練一路往上濃縮資訊，再開會上下交換，讓每個人都同時掌握大方向和細節。</td>
+              <td>用詳細、簡單、比喻三種方式聽同一件事，比只聽一次容易懂很多。教練團開會的比喻讓我比較能想像 Neck 在做什麼。</td>
+            </tr>
+            <tr>
+              <td>Q8</td>
+              <td>我的理解：「Backbone 越看越細，看太細所以不知道自己在哪；Neck 讓 Backbone 知道在哪。」這樣對嗎？</td>
+              <td>取捨的方向抓對了，但有兩處講反：Backbone 是越看越「廣、抽象」，不是越看越「細」；不知道在哪是因為特徵圖縮太小，不是看太細。另外，Neck 不是回頭修改 Backbone，而是讓 Backbone
+                輸出的三張特徵圖互相交換資訊。</td>
+              <td>我原本以為 Backbone 是越看越細，其實是越看越廣，看不清楚是因為圖縮太小了。自己講一次才發現我其實理解錯了，問了兩三次才看懂。</td>
+            </tr>
+            <tr>
+              <td>Q9</td>
+              <td>IoU、NMS 和追蹤，可以用簡單一點的方式加上比喻解釋嗎？</td>
+              <td>IoU 像停車停得正不正，車和車格重疊越多越好。NMS 像連拍完挑照片，只留最清楚的一張，但兩個人貼在一起時可能把另一個人誤刪。追蹤像每一幀都點名，球員動得慢好點，扣球的球一下就飛走了，點不到。</td>
+              <td>停車格的比喻讓我馬上懂 IoU 在算什麼，球員像大卡車、排球像機車，也讓我知道為什麼球的框特別難框準。</td>
+            </tr>
+            <tr>
+              <td>Q10</td>
+              <td>我的理解：「IoU 類似 softmax；NMS 是連拍拿素材，再用 IoU 決定要留哪些。」這樣對嗎？</td>
+              <td>IoU 的定義對，但它不像 softmax：softmax 是模型自己估計的機率，IoU 是比對兩個框的幾何計算。NMS
+                的重複框都來自「同一張畫面」的候選框，不是連續好幾張畫面（跨畫面比對是追蹤在做的事）。NMS 用分數決定留下誰、用 IoU 決定刪掉誰，留下的就是最終結果。</td>
+              <td>我把 IoU 想成 softmax，把 NMS 想成挑連拍的照片，結果兩個都不對。也發現 AI 的比喻雖然好懂，但有時候會讓我想歪。</td>
+            </tr>
+            <tr>
+              <td>Q11</td>
+              <td>IoU 要拿兩個框來比，這些框是從哪裡來的？</td>
+              <td>要看在什麼場合：訓練和評估時，是模型的預測框對人工標註的正確框；NMS 時，是同一張畫面的預測框互相比；追蹤時，是上一幀的框對這一幀的框。預測框來自 Head
+                輸出的「到上下左右四邊的距離」；正確框是人用標註工具一張一張畫出來的。想讓 YOLO 認得排球動作，就得自己標註。</td>
+              <td>原本不知道 IoU 拿來比的框是從哪裡來的，現在知道一個是模型猜的、一個是人畫的，而且不同場合比的東西不一樣。</td>
+            </tr>
+            <tr>
+              <td>Q12</td>
+              <td>正確答案框是「人工」畫的，這些人工是誰？</td>
+              <td>大型資料集（像
+                COCO）是研究團隊透過群眾外包平台付費請大量線上工作者標註，再交叉檢查；企業有專門的標註公司；我的排球專案就是我自己。現在常用「模型先自動畫，人再修正」的半自動方式。所謂正確答案也是人畫的，一樣會有錯、會不一致，所以要先訂好標註規則。
+              </td>
+              <td>原本以為「正確答案」一定是對的，後來才知道也是人畫的，也會畫錯。如果我真的要做排球的模型，標的人就是我自己，標註的規則要先想好。</td>
+            </tr>
+            <tr>
+              <td>Q13</td>
+              <td>我還是不懂 IoU 和 NMS。一部分是看不懂，一部分是不知道過程中某些步驟（例如人工畫的框）是怎麼出現的、為什麼出現、有什麼作用。</td>
+              <td>問題出在之前把兩個階段混在一起講。訓練階段：先有人工畫好的答案框，模型猜一個框，用 IoU 比對「猜的框和答案框」，再修正、重複。使用階段：新畫面沒有答案框，模型每一格都猜，先刪掉低分的，再用 NMS
+                比對「猜的框和猜的框」，刪掉重複的。IoU 是同一把尺，只是兩個階段量的東西不同。</td>
+              <td>我不懂的原因是不知道每個步驟為什麼會出現，後來分成訓練和使用兩個階段來看，才知道人工框只在訓練出現，NMS 只在使用的時候出現。這題是我整個學習過程中最關鍵的一題。</td>
+            </tr>
+            <tr>
+              <td>Q14</td>
+              <td>所以人工畫的框，可以稱作「投入素材訓練」嗎？</td>
+              <td>方向對，但更精確的說法是：人工畫的框叫「標註」，也就是正確答案（ground
+                truth）。「訓練資料」是圖片加上標註，圖片是題目、框是解答。標好的資料也不會全部拿去訓練，會分成訓練集、驗證集和測試集，留一部分模型沒看過的題目，才能測出真正的實力。</td>
+              <td>原本把人工畫的框叫做素材，後來知道它叫標註，照片加上標註才是訓練資料，就像題本加上解答本。也知道要留一些題目給模型考試，不然它可能只是背起來而已。</td>
+            </tr>
+            <tr>
+              <td>Q15</td>
+              <td>一段影片的每一幀，都要這樣標註、這樣跑一次嗎？</td>
+              <td>標註不用每一幀都標：一小時的影片就有十萬多幀，相鄰的畫面又幾乎一樣，重點是挑不同的情境，而且被挑中的那一張，畫面裡所有的人都要標。官方建議每個類別大約 1,500
+                張圖起跳。偵測時則是每一幀都會跑一次，所以 YOLO 必須夠快，每一幀的結果再靠追蹤串起來。</td>
+              <td>原本以為影片的每一幀都要標，後來知道不用，重點是挑不同的情境。但是實際偵測的時候每一幀都要跑，所以 YOLO 才需要那麼快。</td>
+            </tr>
+            <tr>
+              <td>Q16</td>
+              <td>我的理解：「標註就是標出這個動作叫什麼，把相關動作的每一幀都標好拿去訓練，模型就會學會什麼動作叫什麼。」這樣對嗎？</td>
+              <td>大方向對，但有三點要修正。第一，不用每一幀都標，重點是挑不同的扣球。第二，其他人也要標（例如站立、移動），模型才知道「不是扣球」長什麼樣子。第三，YOLO
+                一次只看一張靜止畫面，學到的是「像扣球的姿勢」，不是「扣球這個行為」。起跳的瞬間，扣球和攔網很難分辨，要判斷真正的行為，還得加上前後幾幀的時間資訊。</td>
+              <td>原本以為標了扣球，模型就會懂扣球這個動作，後來才知道 YOLO 只看單張畫面，學到的只是像扣球的姿勢。起跳的那一瞬間，扣球跟攔網真的長得很像，這點我當教練也很有感。</td>
+            </tr>
+            <tr>
+              <td>Q17</td>
+              <td>所以標註就是把扣球的關鍵姿勢標成「扣球」、不是的標成「不是扣球」，其他動作也一樣？</td>
+              <td>
+                大致正確，只差一點：不是每個動作各做一次「是／不是」，而是先訂一份類別清單（例如扣球、攔網、舉球、接球、發球、其他），畫面裡每個人都從清單選一個最符合的類別。選了別的類別就等於「不是扣球」；沒被框到的地方，模型會當成背景。
+              </td>
+              <td>我原本以為要一個動作一個動作做「是／不是」，其實是先列一份類別清單，每個人選一個。像我想到的下引臂、平引臂、上引臂，就要一起歸在「扣球」這個類別裡。</td>
+            </tr>
+            <tr>
+              <td>Q18</td>
+              <td>我用自己的話把整個 YOLO 的過程講一次，這樣對嗎？</td>
+              <td>Backbone、Neck 和「預測後用 IoU 修正」的部分都對，但漏了 Head，而且又把兩個階段混在一起了。人工標註是訓練前就畫在原始照片上的，不是畫在卷積後的圖上。NMS
+                只出現在使用階段，負責刪掉重複的預測框。另外，實務上通常會從已經訓練過的模型開始微調，而不是從零亂猜。</td>
+              <td>自己把整個流程講一次，才發現我又把訓練跟使用混在一起了（IoU 跟 NMS 我理解了超久），還漏了 Head。分辨的方法是看有沒有人工答案，有就是訓練，沒有就是使用。</td>
+            </tr>
+            <tr>
+              <td>Q19</td>
+              <td>可以把完整的順序整理出來嗎？重複的時候是回到哪一步？NMS 到底排在哪個順序？</td>
+              <td>訓練時，每練完一小批照片，就回到「取下一批」；整個訓練集練完一輪後，用驗證集考一次，還沒練夠就打亂照片，再回到「取下一批」。使用時，每處理完一幀，就回到「取下一幀」。NMS
+                出現在使用階段「刪掉低分框」之後、「輸出結果」之前；訓練階段只有在驗證考試時會用到，真正在學習的那幾步不會用。</td>
+              <td>把兩條流程並排之後，終於知道重複是回到「取下一批照片」或「取下一幀」，不是從頭開始；NMS 也只在使用的時候出現，訓練學習的時候不用。</td>
+            </tr>
+            <tr>
+              <td>Q20</td>
+              <td>NMS 跟 IoU 的全稱是什麼？</td>
+              <td>IoU 是 Intersection over Union（交並比），也就是交集面積除以聯集面積，名字本身就是公式。NMS 是 Non-Maximum
+                Suppression（非極大值抑制），意思是把分數不是最高的重複框壓掉，名字本身就是做法。</td>
+              <td>知道全名之後比較好記，IoU 的名字就是它的公式，NMS 的名字就是它在做的事。</td>
+            </tr>
+            <tr>
+              <td>Q21</td>
+              <td>網頁上「網格負責制」的示範在做什麼？我看不懂。</td>
+              <td>YOLOv1 把圖切成 7×7＝49 格，物件的中心點落在哪一格，就由那一格負責回答它的位置、大小、有沒有東西、是什麼，其他格說「我這裡沒有」。49
+                格同時回答，所以只看一次。就像排球的防守站位，球落在誰的區域就誰接。新版 YOLO 是同樣的概念，只是格子更多。</td>
+              <td>知道網格負責制是 YOLO 分工的方式：物件的中心落在哪一格，就由那一格負責偵測，不只是球，球員也一樣。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========== 3 ========== -->
+    <section id="check">
+      <div class="sec-head" data-tag="#3  fact_check  0.93"><span class="num">3</span>
+        <h2>查證與修正</h2>
+      </div>
+      <h3>查證 AI 的回答</h3>
+      <div class="card">
+        <h3>我自己抓到的不精確：「縮放成 640×640」</h3>
+        <p>AI 畫的流程圖和網頁初稿把前處理寫成「縮放成 640×640」。文字說明裡雖然有一句「補灰邊、不會硬拉變形」，但這樣簡化的寫法很容易讓人以為畫面會被拉成正方形。比賽錄影是
+          16:9，硬拉的話球員會被壓扁。我覺得不合理，就追問並查了 Ultralytics 官方文件。</p>
+        <p>查證結果：YOLO 用的是 letterbox。先等比縮放，再用灰色（數值
+          114）把剩下的空間補滿，畫面置中，所以不會變形。官方文件也提到，在推論環境支援時，補邊只會補到網路需要的倍數，不一定補滿成正方形。輸出時，框的座標會先扣掉補邊、再除以縮放比例，換算回原始畫面。</p>
+        <p>修正：「縮放成 640×640」→「等比縮小到長邊 640，再用灰邊補齊」。網頁第 1 節的寫法已經跟著改了。</p>
+      </div>
+
+      <div class="card">
+        <h3>查證 AI 說的：Teachable Machine 的姿勢專案背後是 PoseNet</h3>
+        <p>我問 AI，為什麼 YOLO 的卷積跟我期中做 Teachable Machine 姿勢專案時學到的「畫關節熱圖」好像不一樣。AI 說卷積本身是一樣的，差別在最後輸出什麼：Teachable Machine
+          的姿勢專案背後是 PoseNet，會偵測 17 個關節點，每個關節畫一張熱圖；YOLO 則是輸出框和類別。</p>
+        <p>查證方式：想到之前做 Teachable Machine（TM）的訓練有去查 TM 的文件，確實是以 PoseNet 為基礎的模型使用的；而當時 PoseNet 輸出確實也是以偵測 17 個關節點為主。跟 YOLO
+          要的輸出是不一樣的。</p>
+      </div>
+
+      <h3>我自己理解錯、後來修正的地方</h3>
+
+      <div class="card">
+        <h3>「Backbone 越看越細」→ 其實是越看越廣</h3>
+        <p>我原本的說法：「所以說 backbone 是會越看越細，得到越多資訊，但同時因為看得太細了他會不知道現在到底在什麼地方。而 Neck 就是讓 backbone 知道現在在哪裡」</p>
+        <p>哪裡錯：方向講反了。Backbone 每縮小一次，每一格看到的範圍就變大，所以是越看越廣、越懂「這是什麼」。看不清楚位置是因為圖縮太小，不是看太細。Neck 也不是回頭去教 Backbone，而是讓 Backbone
+          交出來的幾張特徵圖互相交換資訊。</p>
+        <p>修正後：我後來用 Google Map 從 101 大樓縮小到整個台灣來理解，就是第 1 節我自己寫的那段。</p>
+      </div>
+
+      <div class="card">
+        <h3>「IoU 類似 softmax」→ 其實不一樣</h3>
+        <p>我原本的說法：「所以 IoU 就是類似 softMax 是在看輸出的準確值，IoU 看預測的框跟實際物件的框重合度高不高並給出介於 0~1 的分數。」</p>
+        <p>哪裡錯與修正：IoU 跟 softmax 只是剛好都在 0～1 之間，原本也想說兩個都是輸出分數。但 softmax 是模型自己估計有多確定，IoU 是拿兩個框來量重疊多少。</p>
+      </div>
+
+      <div class="card">
+        <h3>「每一幀都標，模型就學會扣球」→ 它學到的只是姿勢</h3>
+        <p>我原本的說法：「所以他標的東西就是標我要訓練這個動作叫什麼，就只要把相關動作的每一幀都標註然後去訓練，最後模型就學會什麼動作或什麼行為叫什麼」</p>
+        <p>哪裡錯：不用每一幀都標，相鄰的畫面幾乎一樣，重點是挑很多次不同的扣球。也不能只標扣球，其他人也要標，模型才知道「不是扣球」長什麼樣子。最重要的是，YOLO
+          一次只看一張靜止畫面，學到的是「像扣球的姿勢」，不是「扣球這個行為」。</p>
+        <p>修正後：標註是先列一份類別清單（扣球、攔網、舉球、接球、發球、其他），挑出來的畫面裡每個人都選一個類別。起跳那一瞬間，扣球跟攔網長得很像，要判斷真正的行為，還要看前後的畫面。</p>
+      </div>
+
+    </section>
+
+    <!-- ========== 4 ========== -->
+    <section id="viz">
+      <div class="sec-head" data-tag="#4  diagram  0.96"><span class="num">4</span>
+        <h2>視覺化說明</h2>
+      </div>
+
+      <h3>① 從一張畫面到排球數據</h3>
+      <div class="flow-label">YOLO 本身（單張畫面）</div>
+      <div class="flow">
+        <div class="step y"><b>輸入畫面</b>等比縮小＋灰邊補齊</div>
+        <div class="step y"><b>Backbone＋Neck</b>CNN 抽特徵、融合多尺度</div>
+        <div class="step y"><b>Head 預測</b>框＋信心＋類別</div>
+        <div class="step y"><b>篩選</b>信心門檻＋NMS</div>
+      </div>
+      <div class="flow-label">影片變成數據，要另外加的步驟</div>
+      <div class="flow">
+        <div class="step v"><b>多目標追蹤</b>每位球員固定 ID</div>
+        <div class="step v"><b>動作判斷</b>扣球、攔網、接發</div>
+        <div class="step v"><b>事件規則</b>球落地 → 得失分</div>
+        <div class="step v"><b>寫入統計</b>個人／全隊數據</div>
+      </div>
+
+      <h3>② 網格負責制（YOLOv1 的原始想法）</h3>
+      <div class="demo">
+        <p class="note note-top">黃色圓點是排球，點一下畫面任何地方就能把球移過去，看看換成哪一格負責。</p>
+        <svg id="gridSvg" viewBox="0 0 560 350" aria-label="點擊畫面移動排球，看哪一格負責預測"></svg>
+        <div class="readout">
+          <div id="gridOut">點一下畫面任何位置，把球移過去。</div>
+        </div>
+      </div>
+
+      <h3>③ IoU：預測框準不準？</h3>
+      <div class="demo">
+        <svg id="iouSvg" viewBox="0 0 560 320" aria-label="拖曳黃色預測框計算 IoU"></svg>
+        <div class="legend"><span><i class="lg-gt"></i>正確答案（人工標註）</span><span><i
+              class="lg-pred"></i>模型預測框：拖曳移動，拖右下角改大小</span></div>
+        <div class="readout">
+          <div>交集面積 <strong id="iInter">0</strong></div>
+          <div>聯集面積 <strong id="iUnion">0</strong></div>
+          <div>IoU = 交集 ÷ 聯集 = <strong id="iVal">0</strong></div>
+        </div>
+        <div id="iVerdict" class="verdict"></div>
+      </div>
+
+      <h3>④ NMS：同一個人被框了好幾次怎麼辦？</h3>
+      <div class="demo">
+        <svg id="nmsSvg" viewBox="0 0 560 320" aria-label="調整門檻觀察 NMS 結果"></svg>
+        <div class="controls">
+          <label>信心門檻 <input type="range" id="confT" min="0" max="0.9" step="0.05" value="0.3"> <b
+              id="confV">0.30</b></label>
+          <label>IoU 門檻 <input type="range" id="iouT" min="0.1" max="0.9" step="0.05" value="0.5"> <b
+              id="iouV">0.50</b></label>
+          <label><input type="checkbox" id="onlyKept"> 只顯示最終結果</label>
+        </div>
+        <div class="legend"><span><i class="lg-pred"></i>保留</span><span><i class="lg-sup"></i>被 NMS
+            刪掉（和更高分的框太重疊）</span><span><i class="lg-low"></i>信心太低，直接濾掉</span></div>
+        <div id="nmsOut" class="verdict ok"></div>
+        <p class="note">試試看：把 IoU 門檻拉到 0.35 以下，攔網的球員會被「誤殺」。這就是排球的難點之一，攔網和扣球時球員在畫面上常常重疊。</p>
+      </div>
+
+      <h3>⑤ 完整順序：訓練和使用是兩條不同的流程</h3>
+      <div class="card">
+        <div class="order">
+          <div>
+            <h4>訓練：教模型</h4>
+            <ol>
+              <li class="once"><span class="k">1</span>準備教材：挑照片、人工標註，分成訓練／驗證／測試集（只做一次）</li>
+              <li><span class="k">2</span>從訓練集取一小批照片</li>
+              <li><span class="k">3</span>等比縮小＋灰邊</li>
+              <li><span class="k">4</span>Backbone → Neck → Head，輸出預測框</li>
+              <li><span class="k">5</span>跟人工框比對（IoU＋類別），算出誤差</li>
+              <li><span class="k">6</span>依誤差微調模型</li>
+              <li class="loop">還有照片沒練到 → 回到 2</li>
+              <li class="nms"><span class="k">7</span>整個訓練集練完一輪，用驗證集考一次（考試時會用到 NMS）</li>
+              <li class="loop">還沒練夠 → 打亂照片，回到 2</li>
+              <li class="once"><span class="k">8</span>用測試集做最後一次考試，得到模型檔</li>
+            </ol>
+          </div>
+          <div>
+            <h4>使用：偵測比賽影片</h4>
+            <ol>
+              <li class="once"><span class="k">1</span>載入練好的模型（只做一次）</li>
+              <li><span class="k">2</span>從影片取下一幀</li>
+              <li><span class="k">3</span>等比縮小＋灰邊</li>
+              <li><span class="k">4</span>Backbone → Neck → Head，輸出 8400 個候選框</li>
+              <li><span class="k">5</span>刪掉分數太低的框</li>
+              <li class="nms"><span class="k">6</span>NMS：刪掉重複的框</li>
+              <li><span class="k">7</span>換算回原畫面座標，追蹤串起前後幀，記錄數據</li>
+              <li class="loop">影片還沒結束 → 回到 2</li>
+            </ol>
+          </div>
+        </div>
+        <p class="note">分辨的方法：這時候有沒有人工答案？有，就是訓練；沒有，就是使用。黃色是 NMS 出現的位置，YOLO26 兩邊都不用 NMS。</p>
+      </div>
+    </section>
+
+    <!-- ========== 5 ========== -->
+    <section id="case">
+      <div class="sec-head" data-tag="#5  volleyball  0.98"><span class="num">5</span>
+        <h2>應用案例：讓 YOLO 幫系隊教練記數據</h2>
+      </div>
+      <p class="lead">為了想清楚 YOLO 到底能幫上什麼忙，我先把「誰會用、在什麼情況下用」寫清楚。這個 persona
+        就是我自己：我是系上女排的教練，平常要規劃練習菜單、帶隊比賽。我最想要的，是比賽進行中就能看到每位球員的即時數據，同時得知整隊的狀況去做出及時的調整。</p>
+
+      <div class="persona">
+        <div class="side">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <path
+              d="M38 14 L22 22 L8 44 L24 54 L30 46 L30 108 L90 108 L90 46 L96 54 L112 44 L98 22 L82 14 Q60 30 38 14 Z"
+              fill="#FFFFFF" /><text x="60" y="88" text-anchor="middle"
+              font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="40"
+              fill="#1F4FB8">C</text>
+          </svg>
+          <div class="name">阿祐教練</div>
+          <div class="tags"><span>週二練 1 小時</span><span>週三練 2 小時</span><span>自己規劃練習菜單</span><span>正在做排球統計 App</span>
+          </div>
+        </div>
+        <div class="main">
+          <blockquote>「比賽的時候我要喊暫停、調輪轉，根本沒有手可以記數據。」</blockquote>
+          <div class="facts">
+            <div>
+              <h4>想要</h4>
+              <ul>
+                <li>比賽中就看到每位球員的即時數據，喊暫停時有依據</li>
+                <li>知道每個人發球、接發、攻擊的表現</li>
+                <li>用數據決定練習菜單的重點</li>
+                <li>如果能透過即時影像紀錄數據，就不需要完全都靠球經了（甚至不用球經）</li>
+              </ul>
+            </div>
+            <div>
+              <h4>困擾</h4>
+              <ul>
+                <li>比賽中要指揮，沒辦法同時記</li>
+                <li>請板凳隊員幫忙記，常漏記、標準也不一樣</li>
+                <li>賽後看錄影重記，很花時間，等整理好比賽早就結束了</li>
+              </ul>
+            </div>
+            <div>
+              <h4>現在的做法</h4>
+              <ul>
+                <li>紙本記錄表，或在手機 App 上手動點選</li>
+                <li>手機架在場邊錄整場，有空再回頭看</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3>一場比賽，YOLO 可以接手哪些事</h3>
+      <ol class="journey">
+        <li><span class="when">賽前</span>手機架在場邊，先告訴系統哪個背號是哪位隊員。<span class="tech">追蹤 ID 對應球員名單</span></li>
+        <li><span class="when">比賽中</span>一邊錄影一邊偵測，每一幀都找出所有球員和球的位置。<span class="tech">YOLO 要跟上每秒好幾十幀</span></li>
+        <li><span class="when">每一球</span>把同一個人前後串起來，判斷她剛剛是扣球、攔網還是接球，數字即時累加。<span class="tech">追蹤＋動作判斷</span></li>
+        <li><span class="when">喊暫停</span>看場邊螢幕上每個人的即時數據，決定要不要換人、調整接發站位。<span class="tech">即時數據面板</span></li>
+        <li><span class="when">隔天</span>整場影片再完整分析一次，產出報表，安排這週的練習菜單。<span class="tech">統計與報表</span></li>
+      </ol>
+
+      <div class="card">
+        <h3>我原本的期待，和學完之後知道的現實</h3>
+        <table class="gap">
+          <thead>
+            <tr>
+              <th class="col-30">原本以為</th>
+              <th>實際上</th>
+              <th class="col-20">在哪裡學到</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>拍下來就抓得到球</td>
+              <td>排球在畫面上只有幾個像素，扣球時一幀就飛出好幾個球的距離，框很容易丟掉，也很難框準</td>
+              <td>Q9、第 4 節 IoU 示範</td>
+            </tr>
+            <tr>
+              <td>框出人，就知道她在扣球</td>
+              <td>YOLO 一次只看一張靜止畫面，學到的是「像扣球的姿勢」。起跳那一瞬間，扣球、攔網、跳發長得幾乎一樣，要看前後的畫面才分得出來</td>
+              <td>Q16</td>
+            </tr>
+            <tr>
+              <td>網前每個人都抓得到</td>
+              <td>扣球員和攔網員在畫面上重疊，NMS 的門檻設太低會把其中一個人當成重複框刪掉</td>
+              <td>第 4 節 NMS 示範</td>
+            </tr>
+            <tr>
+              <td>即時數據應該不難，模型夠快就好</td>
+              <td>偵測本身夠快，但動作要看前後幾幀才判斷得出來，數字會晚一點點才更新；手機的運算能力有限，可能要降低每秒處理的幀數；追蹤 ID 只是編號，還要對應到是哪位隊員</td>
+              <td>Q9、Q15、Q16</td>
+            </tr>
+            <tr>
+              <td>直接拿現成模型來用</td>
+              <td>現成模型只認得人和球。要認得排球動作，得自己從影片挑畫面標註，官方建議每一類大約 1,500 張圖起跳</td>
+              <td>Q11、Q15、Q17</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>已經有人做過嗎？</h3>
+        <p>GitHub 上的 <a href="https://github.com/shukkkur/VolleyVision" target="_blank" rel="noopener">VolleyVision</a>
+          專案建立了約 1.4 萬張圖的排球動作資料集，用 YOLOv8m 訓練動作辨識，類別包括 attack、block、reception、service、setting
+          等。這也證明了「自己標註、自己訓練」這條路是走得通的，只是工作量很大。</p>
+      </div>
+    </section>
+
+    <!-- ========== 6 ========== -->
+    <section id="reflect">
+      <div class="sec-head" data-tag="#6  reflection  0.94"><span class="num">6</span>
+        <h2>學習反思</h2>
+      </div>
+      <div class="card">
+        <h3>AI 對我學習的幫助</h3>
+        <p>我覺得 AI 最大的幫助是可以一直問，不懂就馬上追問，不用怕問太多次。像 IoU 跟 NMS 我問了好幾次，換了停車格、連拍照片的比喻，最後分成訓練跟使用兩個階段來看才真的看懂。AI
+          也會用我熟悉的排球去解釋，像防守站位、教練團開會，比直接看定義容易理解很多。它還能把我以前做過的 Teachable Machine 跟 YOLO
+          連起來，讓我知道新學的東西跟以前學的有什麼關係。透過問AI學習真的很舒服，可以瘋狂問問題問到會，而且它都很有耐心。</p>
+        <h3>AI 回答的限制</h3>
+        <p>AI 有時候說法太簡化，像一開始流程圖寫「縮放成 640×640」，我覺得不合理一直問，才知道其實是等比縮小再補灰邊。比喻雖然好懂，但也會讓我想歪，像我把 NMS 想成挑連拍的照片，就誤會成是拿連續的畫面在挑。我覺得
+          AI 很適合拿來問、拿來整理，但不能全部直接相信，還是要自己去思考有沒有問題。</p>
+        <h3>我最後真正學會了什麼</h3>
+        <p>YOLO 是一種很快的物件偵測方法，整張圖只看一次，就能找出畫面裡有什麼、在哪裡。它先用 Backbone、Neck、Head 看懂畫面，再讓每一格預測框跟類別。訓練的時候拿人工標註的框當答案，用 IoU
+          比對、一直修正；實際使用的時候沒有答案，就用 NMS 把重複的框刪掉把分數高的留下。但它一次只看一張畫面，所以像排球的扣球跟攔網，還是要看前後的畫面才分得出來。</p>
+      </div>
+    </section>
+
+    <!-- ========== 參考資料 ========== -->
+    <section id="ref">
+      <div class="sec-head" data-tag="#7  sources  0.99">
+        <h2>參考資料</h2>
+      </div>
+      <ul>
+        <li>Redmon, J., Divvala, S., Girshick, R., &amp; Farhadi, A. (2016). <em>You Only Look Once: Unified, Real-Time
+            Object Detection</em>. CVPR.</li>
+        <li>Ultralytics 官方文件：<a href="https://docs.ultralytics.com/models/" target="_blank"
+            rel="noopener">docs.ultralytics.com/models</a></li>
+        <li>Ultralytics, <a
+            href="https://www.ultralytics.com/blog/meet-ultralytics-yolo26-a-better-faster-smaller-yolo-model"
+            target="_blank" rel="noopener">Meet Ultralytics YOLO26</a></li>
+        <li>VolleyVision：<a href="https://github.com/shukkkur/VolleyVision" target="_blank"
+            rel="noopener">github.com/shukkkur/VolleyVision</a></li>
+      </ul>
+    </section>
+
+    <footer>人工智慧期末評量|學號111319034|姓名王宸祐｜學習時使用的 AI 工具:Claude</footer>
+  </main>
+
+  <script src="js/demos.js" defer></script>
+  <script src="js/hero.js" defer></script>
+  <script src="js/reveal.js" defer></script>
+</body>
+
+</html>

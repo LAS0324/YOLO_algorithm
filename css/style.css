@@ -18,7 +18,7 @@ a{color:var(--blue)}
 header.hero{position:relative;height:min(96vh,860px);min-height:600px;background:var(--blue-deep);color:#fff;overflow:hidden}
 #court{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hero-inner{position:relative;z-index:2;height:100%;display:flex;flex-direction:column}
-.hero-meta{display:flex;flex-wrap:wrap;gap:4px 26px;padding-top:20px;font-size:15px;color:#C9D6F2}
+.hero-meta{display:flex;flex-wrap:wrap;gap:4px 26px;padding-top:20px;font-size:24px;color:#C9D6F2}
 .hero-meta b{color:#fff;font-weight:700}
 .hero-title{margin-top:clamp(28px,4.5vh,60px)}
 .det-title{display:inline-block;position:relative;border:2px solid var(--yellow);padding:10px 16px 2px}

@@ -7,6 +7,6 @@
   const io=new IntersectionObserver(entries=>{
     const hits=entries.filter(x=>x.isIntersecting).map(x=>x.target).sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
     hits.forEach((el,i)=>{el.style.setProperty('--d',Math.min(i,6)*90+'ms');el.classList.add('in');io.unobserve(el);});
-  },{threshold:0.12,rootMargin:'0px 0px -8% 0px'});
+  },{threshold:0,rootMargin:'0px 0px -8% 0px'});
   els.forEach(e=>io.observe(e));
 })();

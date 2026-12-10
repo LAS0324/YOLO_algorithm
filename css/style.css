@@ -150,3 +150,9 @@ th.col-num{width:4em} th.col-30{width:30%} th.col-24{width:24%} th.col-20{width:
 
 /* 第 2 節表格：「對我理解的幫助」那一欄用深藍字＋淡淡的藍色底 */
 #log td:last-child{color:var(--blue-deep);background:#F3F6FC}
+
+/* 第 3 節查證截圖 */
+.evidence{margin:16px 0 0}
+.evidence img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+.evidence figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.compare .card h4{margin-top:0}
